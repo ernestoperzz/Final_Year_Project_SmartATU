@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>License Plate Reader</title>
+  <style>
+  #canvas {
+    max-width: 600px;   /* change this number to make it bigger or smaller */
+    width: 100%;
+    height: auto;
+  }
+</style>
+</head>
+<body>
+  <h1>License Plate Reader</h1>
+
+  <!-- 1. A button to pick a photo -->
+  <input id="uploadInput" type="file" accept="image/*">
+
+  <!-- 2. Where we draw the photo and the boxes -->
+  <div><canvas id="canvas"></canvas></div>
+
+  <!-- 3. Where we list the plate numbers we found -->
+  <ul id="plateList"></ul>
+
+  <script>
+    const input = document.getElementById("uploadInput");
+
+    // Runs every time the user picks a photo
+    input.addEventListener("change", async () => {
+      const file = input.files[0];
+
+      // Send the photo to the Python server
+      const data = new FormData();
+      data.append("image_file", file);
+      const response = await fetch("/detect", { method: "POST", body: data });
+      const plates = await response.json();  // [[x1, y1, x2, y2, text, confidence], ...]
+
+      // Show the photo with boxes on it
+      drawImageAndBoxes(file, plates);
+    });
+
+    function drawImageAndBoxes(file, plates) {
+      const img = new Image();
+      img.src = URL.createObjectURL(file);
+
+      // Wait until the photo has loaded, then draw
+      img.onload = () => {
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        // Make the canvas the same size as the photo and draw the photo
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+
+        // Clear the old list
+        const list = document.getElementById("plateList");
+        list.innerHTML = "";
+
+        // Draw a box and label for each plate
+        ctx.strokeStyle = "lime";
+        ctx.lineWidth = 3;
+        ctx.font = "20px Arial";
+
+        plates.forEach(([x1, y1, x2, y2, text, confidence]) => {
+          // Green box around the plate
+          ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+          // Green label above the box with the plate text
+          const label = text + " (" + confidence + ")";
+          ctx.fillStyle = "lime";
+          ctx.fillRect(x1, y1 - 25, ctx.measureText(label).width + 10, 25);
+          ctx.fillStyle = "black";
+          ctx.fillText(label, x1 + 5, y1 - 6);
+
+          // Add the plate to the list under the image
+          const item = document.createElement("li");
+          item.textContent = label;
+          list.appendChild(item);
+        });
+
+        if (plates.length === 0) {
+          list.innerHTML = "<li>No plates found</li>";
+        }
+      };
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+pi/venv/
+pi/images/
+runs/
+__pycache__/
+*.log
